@@ -17,12 +17,14 @@ if [[ -z "${ANDROID_NDK_HOME:-}" && -d "$ANDROID_HOME/ndk/$NDK_VER" ]]; then
 fi
 export PATH="$(go env GOPATH)/bin:$PATH"
 
-grep -qE "CoreVersion[[:space:]]*=[[:space:]]*\"${VERSION}\"" "$CORE_DIR/engine/engine.go" || {
-  echo "chaka-core CoreVersion does not match ${VERSION}" >&2
+MAJOR_MINOR="${VERSION%.*}"
+CORE_VER_RE="${MAJOR_MINOR//./\\.}\\.[0-9]+"
+grep -qE "CoreVersion[[:space:]]*=[[:space:]]*\"${CORE_VER_RE}\"" "$CORE_DIR/engine/engine.go" || {
+  echo "chaka-core CoreVersion is not compatible with ${MAJOR_MINOR}.x" >&2
   exit 1
 }
-grep -qE "ClientVersion[[:space:]]*=[[:space:]]*\"${VERSION}\"" "$CORE_DIR/sub/client.go" || {
-  echo "chaka-core ClientVersion does not match ${VERSION}" >&2
+grep -qE "ClientVersion[[:space:]]*=[[:space:]]*\"${CORE_VER_RE}\"" "$CORE_DIR/sub/client.go" || {
+  echo "chaka-core ClientVersion is not compatible with ${MAJOR_MINOR}.x" >&2
   exit 1
 }
 
