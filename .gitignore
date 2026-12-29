@@ -6,4 +6,5 @@ local.properties
 *.apk
 *.aab
 *.aar
+app/libs/
 .DS_Store

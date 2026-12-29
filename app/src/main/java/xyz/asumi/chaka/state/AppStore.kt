@@ -291,7 +291,7 @@ class AppStore(
         }
     }
 
-    fun refreshAccount() = runAction(retry = ::refreshAccount) {
+    fun refreshAccount(): Unit = runAction(retry = ::refreshAccount) {
         val snap = client.refreshAccount()
         applySnapshotIfChanged(snap)
         maybeClaimAnnouncement()
@@ -323,12 +323,12 @@ class AppStore(
         ChakaVpnService.startDisconnect(context)
     }
 
-    fun setMode(mode: String) = runAction(retry = { setMode(mode) }) {
+    fun setMode(mode: String): Unit = runAction(retry = { setMode(mode) }) {
         val snap = client.setMode(mode = mode)
         applySnapshotIfChanged(snap)
     }
 
-    fun selectNode(nodeName: String) = runAction(retry = { selectNode(nodeName) }) {
+    fun selectNode(nodeName: String): Unit = runAction(retry = { selectNode(nodeName) }) {
         val snap = client.selectNode(nodeName)
         applySnapshotIfChanged(snap)
     }
@@ -407,13 +407,13 @@ class AppStore(
         applySnapshotIfChanged(snap)
     }
 
-    fun switchTailnet(id: String?) = runAction(retry = { switchTailnet(id) }) {
+    fun switchTailnet(id: String?): Unit = runAction(retry = { switchTailnet(id) }) {
         val snap = if (id == null) client.disconnectTailnet() else client.switchTailnet(id)
         applySnapshotIfChanged(snap)
         ChakaTileService.requestListening(context)
     }
 
-    fun runDiag() = runAction(retry = ::runDiag) {
+    fun runDiag(): Unit = runAction(retry = ::runDiag) {
         val result = client.runDiag()
         _uiState.update { it.copy(lastDiag = result) }
     }
