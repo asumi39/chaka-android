@@ -1,0 +1,253 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CHAKA_VERSION: "0.1.0"
+  NDK_VERSION: "27.2.12479018"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout chaka-android
+        uses: actions/checkout@v4
+        with:
+          path: chaka-android
+
+      - name: Checkout chaka-core
+        uses: actions/checkout@v4
+        with:
+          repository: asumi39/chaka-core
+          path: chaka-core
+
+      - name: Setup Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: chaka-core/go.sum
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Android SDK 35 and NDK 27.2
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          if [[ ! -d "${SDK_ROOT}/platforms/android-35" ]]; then
+            "$SDKMANAGER" "platforms;android-35"
+          fi
+          if [[ ! -d "${SDK_ROOT}/build-tools/35.0.0" ]]; then
+            "$SDKMANAGER" "build-tools;35.0.0"
+          fi
+          if [[ ! -d "${SDK_ROOT}/ndk/${NDK_VERSION}" ]]; then
+            "$SDKMANAGER" "ndk;${NDK_VERSION}"
+          fi
+          ls -la "${SDK_ROOT}/ndk/${NDK_VERSION}"
+
+      - name: Build ChakaCore.aar
+        env:
+          CHAKA_CORE_DIR: ${{ github.workspace }}/chaka-core
+          CHAKA_VERSION: ${{ env.CHAKA_VERSION }}
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          chmod +x chaka-android/scripts/build-core.sh chaka-android/gradlew
+          chaka-android/scripts/build-core.sh
+
+      - name: Run JVM unit tests
+        working-directory: chaka-android
+        env:
+          CHAKA_VERSION: ${{ env.CHAKA_VERSION }}
+        run: |
+          set -euo pipefail
+          ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Prepare optional release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.CHAKA_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.CHAKA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CHAKA_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.CHAKA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEYSTORE_B64" && -n "$KS_PASS" && -n "$KEY_ALIAS" && -n "$KEY_PASS" ]]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "CHAKA_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "CHAKA_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "CHAKA_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "CHAKA_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+            echo "Using release signing keystore."
+          else
+            echo "No release keystore secrets configured; falling back to debug signing config for preview APKs."
+          fi
+
+      - name: Build release APKs
+        working-directory: chaka-android
+        env:
+          CHAKA_VERSION: ${{ env.CHAKA_VERSION }}
+        run: |
+          set -euo pipefail
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APKs and generate LF SHA256SUMS.txt
+        env:
+          VER: ${{ env.CHAKA_VERSION }}
+        run: |
+          set -euo pipefail
+          APK_DIR="chaka-android/app/build/outputs/apk/release"
+          ls -la "$APK_DIR"
+          DIST_DIR="dist"
+          mkdir -p "$DIST_DIR"
+
+          cp "$APK_DIR/app-arm64-v8a-release.apk" "$DIST_DIR/Chaka-${VER}-android-arm64.apk"
+          cp "$APK_DIR/app-x86_64-release.apk" "$DIST_DIR/Chaka-${VER}-android-x86_64.apk"
+          cp "$APK_DIR/app-universal-release.apk" "$DIST_DIR/Chaka-${VER}-android-universal.apk"
+
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+
+          unzip -l "$DIST_DIR/Chaka-${VER}-android-arm64.apk" | grep -q "lib/arm64-v8a/libgojni.so"
+          unzip -l "$DIST_DIR/Chaka-${VER}-android-x86_64.apk" | grep -q "lib/x86_64/libgojni.so"
+          unzip -l "$DIST_DIR/Chaka-${VER}-android-universal.apk" | grep -q "lib/arm64-v8a/libgojni.so"
+          unzip -l "$DIST_DIR/Chaka-${VER}-android-universal.apk" | grep -q "lib/x86_64/libgojni.so"
+
+          for apk in \
+            "Chaka-${VER}-android-arm64.apk" \
+            "Chaka-${VER}-android-x86_64.apk" \
+            "Chaka-${VER}-android-universal.apk"; do
+            echo "==> Verifying ${apk}"
+            "$APKSIGNER" verify "$DIST_DIR/$apk"
+          done
+
+          (
+            cd "$DIST_DIR"
+            sha256sum \
+              "Chaka-${VER}-android-arm64.apk" \
+              "Chaka-${VER}-android-x86_64.apk" \
+              "Chaka-${VER}-android-universal.apk" > SHA256SUMS.txt
+            if grep -q $'\r' SHA256SUMS.txt; then
+              echo "SHA256SUMS.txt must use LF line endings" >&2
+              exit 1
+            fi
+            sha256sum -c SHA256SUMS.txt
+            ls -lh
+          )
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chaka-${{ env.CHAKA_VERSION }}-android-all
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Chaka-${{ env.CHAKA_VERSION }}-android-all
+          path: release-assets
+
+      - name: Verify checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VER: ${{ env.CHAKA_VERSION }}
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          expected_tag="v${VER}"
+          if [[ "$TAG" != "$expected_tag" ]]; then
+            echo "Tag mismatch: expected ${expected_tag}, got ${TAG}" >&2
+            exit 1
+          fi
+          cd release-assets
+          if grep -q $'\r' SHA256SUMS.txt; then
+            echo "SHA256SUMS.txt must use LF line endings" >&2
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS.txt
+          python3 - <<'PY'
+          import os
+          import textwrap
+
+          sums = {}
+          with open("SHA256SUMS.txt", "r", encoding="utf-8") as f:
+              for line in f:
+                  parts = line.strip().split()
+                  if len(parts) == 2:
+                      sums[parts[1]] = parts[0]
+
+          tag = os.environ["TAG"]
+          ver = os.environ["VER"]
+          sha = os.environ["SHA"][:7]
+          run_id = os.environ["RUN_ID"]
+          arm_apk = f"Chaka-{ver}-android-arm64.apk"
+          x64_apk = f"Chaka-{ver}-android-x86_64.apk"
+          uni_apk = f"Chaka-{ver}-android-universal.apk"
+
+          notes = textwrap.dedent(f"""\
+          ## Chaka {tag} for Android (ARM64, x86_64 & Universal)
+
+          Native Android client (`Kotlin`, `Jetpack Compose`, `VpnService`, Quick Settings Tile) embedding `ChakaCore.aar` from `chaka-core` `v{ver}`.
+
+          ### Downloads
+
+          | Variant | APK | SHA-256 |
+          | --- | --- | --- |
+          | **ARM64** (`arm64-v8a`, recommended for phones/tablets) | `{arm_apk}` | `{sums[arm_apk]}` |
+          | **x86_64** (emulators / x86 devices) | `{x64_apk}` | `{sums[x64_apk]}` |
+          | **Universal** (`arm64-v8a` + `x86_64`) | `{uni_apk}` | `{sums[uni_apk]}` |
+
+          ### Highlights
+          - **Unified `chaka-core` `{tag}` engine**: Embedded `mihomo` + single-active embedded `tsnet` Tailnet running inside `ChakaCore.aar` with detached `tunFd` handoff, `SocketProtector`, and live underlying DNS reconciliation.
+          - **V2-2d Obsidian Indigo UI**: D4-symmetric Chakana emblem, horizontal connection deck, quota + 14-day activity strip, smart Tailnet chip strip, grouped line cards with country flags and 4-tier HTTPS latency grading, and `Smart | Global` footer.
+          - **Full desktop feature parity**: 4-tab Settings sheet (`General` / `Network` / `Updates` / `Account`), official Tailscale browser OAuth via Chrome Custom Tabs, WebView H5 announcement modal (`--chaka-*` CSS tokens + `window.chaka` bridge), `chaka://auth` deep links, Quick Settings tile, `BootReceiver`, trilingual UI (`en` / `zh-Hans` / `zh-Hant`), and SHA-256 verified APK updater.
+          - **Post-sign-in startup defaults**: Auto-connect on boot stays off before sign-in, auto-enables once after sign-in when unset, and always preserves explicit user toggles.
+
+          ### System Requirements
+          - Android 8.0 (API 26) or later
+
+          ### Verification
+          ```bash
+          sha256sum -c SHA256SUMS.txt
+          ```
+
+          > Note: Built from commit `{sha}` (GitHub Actions Run `{run_id}`). Preview build — if no release keystore secret is configured, APKs are signed with the Android debug keystore.
+          """)
+          with open("/tmp/release-notes.md", "w", encoding="utf-8") as out:
+              out.write(notes)
+          PY
+          gh release create "$TAG" \
+            "Chaka-${VER}-android-arm64.apk" \
+            "Chaka-${VER}-android-x86_64.apk" \
+            "Chaka-${VER}-android-universal.apk" \
+            SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Chaka ${TAG} (Android)" \
+            --notes-file /tmp/release-notes.md \
+            --latest

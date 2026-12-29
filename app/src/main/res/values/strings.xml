@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chaka_canvas">#FF0E1320</color>
+    <string name="app_name">Chaka</string>
+    <string name="vpn_channel_name">Chaka VPN</string>
+    <string name="vpn_channel_desc">Connection status for Chaka VPN</string>
+</resources>
