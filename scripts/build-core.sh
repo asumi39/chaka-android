@@ -6,7 +6,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CORE_DIR="$(cd "${CHAKA_CORE_DIR:-$REPO_DIR/../chaka-core}" && pwd)"
 OUT_DIR="$REPO_DIR/app/libs"
 OUT_AAR="$OUT_DIR/ChakaCore.aar"
-VERSION="${CHAKA_VERSION:-0.1.0}"
+VERSION="${CHAKA_VERSION:-0.1.1}"
 X_MOBILE_VER="v0.0.0-20250606033058-a2a15c67f36f"
 NDK_VER="27.2.12479018"
 

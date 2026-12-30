@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import xyz.asumi.chaka.BuildConfig
 import xyz.asumi.chaka.ChakaApplication
 import xyz.asumi.chaka.MainActivity
 import xyz.asumi.chaka.R
@@ -281,9 +282,9 @@ class ChakaVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_CONNECT = "xyz.asumi.chaka.vpn.CONNECT"
-        const val ACTION_DISCONNECT = "xyz.asumi.chaka.vpn.DISCONNECT"
-        const val ACTION_TOGGLE = "xyz.asumi.chaka.vpn.TOGGLE"
+        const val ACTION_CONNECT = "${BuildConfig.APPLICATION_ID}.vpn.CONNECT"
+        const val ACTION_DISCONNECT = "${BuildConfig.APPLICATION_ID}.vpn.DISCONNECT"
+        const val ACTION_TOGGLE = "${BuildConfig.APPLICATION_ID}.vpn.TOGGLE"
         private const val CHANNEL_ID = "chaka_vpn_status"
         private const val NOTIF_ID = 1001
         private const val TUN_MTU = 9000

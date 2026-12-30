@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 env:
-  CHAKA_VERSION: "0.1.0"
+  CHAKA_VERSION: "0.1.1"
+  CHAKA_BUILD_NUMBER: "2"
   NDK_VERSION: "27.2.12479018"
 
 jobs:
@@ -76,6 +77,8 @@ jobs:
         working-directory: chaka-android
         env:
           CHAKA_VERSION: ${{ env.CHAKA_VERSION }}
+          CHAKA_BUILD_NUMBER: ${{ env.CHAKA_BUILD_NUMBER }}
+          CHAKA_BUNDLE_ID: ${{ secrets.CHAKA_BUNDLE_ID || 'xyz.asumi.chaka' }}
         run: |
           set -euo pipefail
           ./gradlew testDebugUnitTest --no-daemon
@@ -103,6 +106,8 @@ jobs:
         working-directory: chaka-android
         env:
           CHAKA_VERSION: ${{ env.CHAKA_VERSION }}
+          CHAKA_BUILD_NUMBER: ${{ env.CHAKA_BUILD_NUMBER }}
+          CHAKA_BUNDLE_ID: ${{ secrets.CHAKA_BUNDLE_ID || 'xyz.asumi.chaka' }}
         run: |
           set -euo pipefail
           ./gradlew assembleRelease --no-daemon
@@ -110,6 +115,7 @@ jobs:
       - name: Verify APKs and generate LF SHA256SUMS.txt
         env:
           VER: ${{ env.CHAKA_VERSION }}
+          CHAKA_BUNDLE_ID: ${{ secrets.CHAKA_BUNDLE_ID || 'xyz.asumi.chaka' }}
         run: |
           set -euo pipefail
           APK_DIR="chaka-android/app/build/outputs/apk/release"
@@ -122,6 +128,7 @@ jobs:
           cp "$APK_DIR/app-universal-release.apk" "$DIST_DIR/Chaka-${VER}-android-universal.apk"
 
           APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          AAPT2="${ANDROID_HOME}/build-tools/35.0.0/aapt2"
 
           unzip -l "$DIST_DIR/Chaka-${VER}-android-arm64.apk" | grep -q "lib/arm64-v8a/libgojni.so"
           unzip -l "$DIST_DIR/Chaka-${VER}-android-x86_64.apk" | grep -q "lib/x86_64/libgojni.so"
@@ -134,6 +141,11 @@ jobs:
             "Chaka-${VER}-android-universal.apk"; do
             echo "==> Verifying ${apk}"
             "$APKSIGNER" verify "$DIST_DIR/$apk"
+            pkg="$("$AAPT2" dump badging "$DIST_DIR/$apk" | awk -F"'" '/^package: name=/ { print $2; exit }')"
+            if [[ "$pkg" != "${CHAKA_BUNDLE_ID}" ]]; then
+              echo "APK package name mismatch in ${apk}" >&2
+              exit 1
+            fi
           done
 
           (
@@ -213,7 +225,7 @@ jobs:
           notes = textwrap.dedent(f"""\
           ## Chaka {tag} for Android (ARM64, x86_64 & Universal)
 
-          Native Android client (`Kotlin`, `Jetpack Compose`, `VpnService`, Quick Settings Tile) embedding `ChakaCore.aar` from `chaka-core` `v{ver}`.
+          Native Android client (`Kotlin`, `Jetpack Compose`, `VpnService`, Quick Settings Tile) embedding `ChakaCore.aar` from `chaka-core` `0.1.x`.
 
           ### Downloads
 
@@ -224,7 +236,8 @@ jobs:
           | **Universal** (`arm64-v8a` + `x86_64`) | `{uni_apk}` | `{sums[uni_apk]}` |
 
           ### Highlights
-          - **Unified `chaka-core` `{tag}` engine**: Embedded `mihomo` + single-active embedded `tsnet` Tailnet running inside `ChakaCore.aar` with detached `tunFd` handoff, `SocketProtector`, and live underlying DNS reconciliation.
+          - **Patch release `v{ver}`**: Adds build-time `CHAKA_BUNDLE_ID` `applicationId` configuration (while keeping the Kotlin source namespace neutral), derives `ChakaVpnService` intent actions from `BuildConfig.APPLICATION_ID`, and verifies APK manifest package names with `aapt2` in CI.
+          - **Unified `chaka-core` `0.1.x` engine**: Embedded `mihomo` + single-active embedded `tsnet` Tailnet running inside `ChakaCore.aar` with detached `tunFd` handoff, `SocketProtector`, and live underlying DNS reconciliation.
           - **V2-2d Obsidian Indigo UI**: D4-symmetric Chakana emblem, horizontal connection deck, quota + 14-day activity strip, smart Tailnet chip strip, grouped line cards with country flags and 4-tier HTTPS latency grading, and `Smart | Global` footer.
           - **Full desktop feature parity**: 4-tab Settings sheet (`General` / `Network` / `Updates` / `Account`), official Tailscale browser OAuth via Chrome Custom Tabs, WebView H5 announcement modal (`--chaka-*` CSS tokens + `window.chaka` bridge), `chaka://auth` deep links, Quick Settings tile, `BootReceiver`, trilingual UI (`en` / `zh-Hans` / `zh-Hant`), and SHA-256 verified APK updater.
           - **Post-sign-in startup defaults**: Auto-connect on boot stays off before sign-in, auto-enables once after sign-in when unset, and always preserves explicit user toggles.

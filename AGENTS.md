@@ -12,7 +12,7 @@
 | `asumi39/chaka-macos` | Public (MIT) | SwiftPM · SwiftUI · AppKit · WKWebView | **Production · `v0.1.1`** |
 | `asumi39/chaka-windows` | Public (MIT) | .NET 8 · WinUI 3 (`ARM64` + `x64`) · WebView2 · Inno Setup 6 | **Preview · `v0.1.1`** |
 | `asumi39/chaka-linux` | Public (MIT) | Rust · GTK4 / Libadwaita · systemd | Scaffold |
-| `asumi39/chaka-android` | Public (MIT) | Kotlin · Jetpack Compose · VpnService | **Preview · `v0.1.0`** |
+| `asumi39/chaka-android` | Public (MIT) | Kotlin · Jetpack Compose · VpnService | **Preview · `v0.1.1`** |
 | `asumi39/chaka-ios` | Public (MIT) | SwiftUI · `NEPacketTunnelProvider` | **Preview · `v0.1.0`** |
 
 ## Shared Product Principles & Non-Negotiable Invariants
@@ -56,11 +56,11 @@ set -euo pipefail
 - Pin `golang.org/x/mobile` to `v0.0.0-20250606033058-a2a15c67f36f` (`GOTOOLCHAIN=local`) so `chaka-core/go.mod` stays at `go 1.24`.
 - `chaka-core/mobile` exports `Mobile.updateSystemDNS` (uppercase `DNS`) and `SocketProtector.protect(long)`; keep `CoreBridge.kt` aligned with `gomobile` output.
 - Always keep `app/libs/*.aar` gitignored; CI compiles `ChakaCore.aar` cleanly from `asumi39/chaka-core`.
-- Optional release signing uses repository secrets `CHAKA_KEYSTORE_*` / `CHAKA_KEY_*`; without them CI signs preview builds with the debug keystore and verifies signatures via `apksigner verify`.
+- **Optional release signing & package ID**: Optional release signing uses repository secrets `CHAKA_KEYSTORE_*` / `CHAKA_KEY_*`; without them CI signs preview builds with the debug keystore and verifies signatures via `apksigner verify`. Override `applicationId` at build time via `CHAKA_BUNDLE_ID` (fallback `CHAKA_APPLICATION_ID`, default `xyz.asumi.chaka`) while keeping Kotlin `namespace` neutral (`xyz.asumi.chaka`).
 
 ## Current Status & Next Steps
 
-- **Current status**: `v0.1.0` full parity implementation (`Preview · v0.1.0`) — Compose Obsidian Indigo UI, `ChakaCore.aar` TUN FD handoff, Quick Settings tile, `BootReceiver`, Chrome Custom Tabs OAuth, WebView announcement modal, trilingual tests, SHA-256 APK updater, and GitHub Actions CI/release pipeline.
+- **Current status**: `v0.1.1` preview (`Preview · v0.1.1`) — adds dynamic `CHAKA_BUNDLE_ID` `applicationId` parameterization and `BuildConfig.APPLICATION_ID`-derived VPN intent actions (with `aapt2` package verification in CI), on top of the Compose Obsidian Indigo UI, `ChakaCore.aar` TUN FD handoff, Quick Settings tile, `BootReceiver`, Chrome Custom Tabs OAuth, WebView announcement modal, trilingual tests, and SHA-256 APK updater.
 - **Next steps**:
   - Run real-device testing on Android ARM64 (VPN permission, TUN FD stability across Tailnet/network switches, Quick Settings tile, BootReceiver reconnect, Custom Tabs Tailscale OAuth, WebView announcement modal, APK update install).
   - Configure a permanent release signing keystore in GitHub Actions secrets when graduating from preview.

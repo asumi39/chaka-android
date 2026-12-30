@@ -7,15 +7,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val chakaVersion = System.getenv("CHAKA_VERSION")?.takeIf { it.isNotBlank() } ?: "0.1.0"
-val chakaBuildNumber = System.getenv("CHAKA_BUILD_NUMBER")?.toIntOrNull() ?: 1
+val chakaVersion = System.getenv("CHAKA_VERSION")?.takeIf { it.isNotBlank() } ?: "0.1.1"
+val chakaBuildNumber = System.getenv("CHAKA_BUILD_NUMBER")?.toIntOrNull() ?: 2
+val chakaApplicationId = System.getenv("CHAKA_BUNDLE_ID")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("CHAKA_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+    ?: "xyz.asumi.chaka"
 
 android {
     namespace = "xyz.asumi.chaka"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "xyz.asumi.chaka"
+        applicationId = chakaApplicationId
         minSdk = 26
         targetSdk = 35
         versionCode = chakaBuildNumber
