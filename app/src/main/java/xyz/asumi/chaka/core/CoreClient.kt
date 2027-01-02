@@ -10,6 +10,10 @@ import xyz.asumi.chaka.protocol.BindAccountParams
 import xyz.asumi.chaka.protocol.CheckUpdateParams
 import xyz.asumi.chaka.protocol.DelayReport
 import xyz.asumi.chaka.protocol.DiagResult
+import xyz.asumi.chaka.protocol.LogLevelResult
+import xyz.asumi.chaka.protocol.LogsResult
+import xyz.asumi.chaka.protocol.LogsSetLevelParams
+import xyz.asumi.chaka.protocol.LogsTailParams
 import xyz.asumi.chaka.protocol.OkResult
 import xyz.asumi.chaka.protocol.ProtocolV1
 import xyz.asumi.chaka.protocol.RpcException
@@ -92,6 +96,26 @@ class CoreClient(private val bridge: CoreBridge) {
 
     suspend fun setUpdateConfig(params: SetUpdateConfigParams): UpdateInfo =
         call("update.setConfig", json.encodeToJsonElement(SetUpdateConfigParams.serializer(), params))
+
+    suspend fun tailLogs(
+        afterSeq: Long? = null,
+        limit: Int? = 200,
+        level: String? = null,
+        source: String? = null,
+    ): LogsResult = call(
+        "logs.tail",
+        json.encodeToJsonElement(
+            LogsTailParams.serializer(),
+            LogsTailParams(afterSeq = afterSeq, limit = limit, level = level, source = source),
+        ),
+    )
+
+    suspend fun clearLogs(): OkResult = call("logs.clear")
+
+    suspend fun setLogLevel(level: String): LogLevelResult = call(
+        "logs.setLevel",
+        json.encodeToJsonElement(LogsSetLevelParams.serializer(), LogsSetLevelParams(level = level)),
+    )
 
     suspend fun shutdown(): OkResult = call("core.shutdown")
 

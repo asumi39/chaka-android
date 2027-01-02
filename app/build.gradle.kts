@@ -7,8 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val chakaVersion = System.getenv("CHAKA_VERSION")?.takeIf { it.isNotBlank() } ?: "0.1.1"
-val chakaBuildNumber = System.getenv("CHAKA_BUILD_NUMBER")?.toIntOrNull() ?: 2
+val chakaVersion = System.getenv("CHAKA_VERSION")?.takeIf { it.isNotBlank() } ?: "0.2.0"
+val chakaBuildNumber = System.getenv("CHAKA_BUILD_NUMBER")?.toIntOrNull() ?: 3
 val chakaApplicationId = System.getenv("CHAKA_BUNDLE_ID")?.takeIf { it.isNotBlank() }
     ?: System.getenv("CHAKA_APPLICATION_ID")?.takeIf { it.isNotBlank() }
     ?: "xyz.asumi.chaka"

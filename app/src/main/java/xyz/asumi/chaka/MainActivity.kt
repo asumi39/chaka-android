@@ -24,6 +24,7 @@ import xyz.asumi.chaka.ui.screens.AddTailnetSheet
 import xyz.asumi.chaka.ui.screens.AnnouncementDialog
 import xyz.asumi.chaka.ui.screens.BootstrapScreen
 import xyz.asumi.chaka.ui.screens.DashboardScreen
+import xyz.asumi.chaka.ui.screens.DebugConsoleSheet
 import xyz.asumi.chaka.ui.screens.SettingsSheet
 import xyz.asumi.chaka.ui.screens.SignInScreen
 import xyz.asumi.chaka.ui.theme.ChakaObsidianTheme
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
                 val uiState by appStore.uiState.collectAsState()
                 var showSettings by remember { mutableStateOf(false) }
                 var showAddTailnet by remember { mutableStateOf(false) }
+                var showDebugConsole by remember { mutableStateOf(false) }
 
                 when (uiState.phase) {
                     BootstrapPhase.Loading -> BootstrapScreen(
@@ -134,6 +136,22 @@ class MainActivity : ComponentActivity() {
                                 onCheckForUpdates = { appStore.checkForUpdates(force = true) },
                                 onInstallOrOpenUpdate = { appStore.installOrApplyAppUpdate() },
                                 onSignOut = { appStore.unbindAccount() },
+                                onOpenDebugConsole = {
+                                    showSettings = false
+                                    showDebugConsole = true
+                                },
+                            )
+                        }
+
+                        if (showDebugConsole) {
+                            DebugConsoleSheet(
+                                uiState = uiState,
+                                onSnapshotClientLogs = { appStore.clientLogs.snapshot() },
+                                onTailLogs = { afterSeq, limit -> appStore.tailLogs(afterSeq, limit) },
+                                onClearAllLogs = { appStore.clearAllLogs() },
+                                onSetCoreLogLevel = { level -> appStore.setCoreLogLevel(level) },
+                                onResetCoreLogLevel = { appStore.resetCoreLogLevelInBackground() },
+                                onDismiss = { showDebugConsole = false },
                             )
                         }
 

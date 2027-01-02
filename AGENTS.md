@@ -8,12 +8,12 @@
 
 | Repository | Visibility | Stack | Status |
 | --- | --- | --- | --- |
-| `asumi39/chaka-core` | Public (MIT) | Go 1.24 · `mihomo v1.19.36` · `sing-tun@v0.4.30` | **Production · `v0.1.1`** |
-| `asumi39/chaka-macos` | Public (MIT) | SwiftPM · SwiftUI · AppKit · WKWebView | **Production · `v0.1.1`** |
-| `asumi39/chaka-windows` | Public (MIT) | .NET 8 · WinUI 3 (`ARM64` + `x64`) · WebView2 · Inno Setup 6 | **Preview · `v0.1.1`** |
+| `asumi39/chaka-core` | Public (MIT) | Go 1.24 · `mihomo v1.19.36` · `sing-tun@v0.4.30` | **Production · `v0.2.0`** |
+| `asumi39/chaka-macos` | Public (MIT) | SwiftPM · SwiftUI · AppKit · WKWebView | **Production · `v0.2.0`** |
+| `asumi39/chaka-windows` | Public (MIT) | .NET 8 · WinUI 3 (`ARM64` + `x64`) · WebView2 · Inno Setup 6 | **Preview · `v0.2.0`** |
 | `asumi39/chaka-linux` | Public (MIT) | Rust · GTK4 / Libadwaita · systemd | Scaffold |
-| `asumi39/chaka-android` | Public (MIT) | Kotlin · Jetpack Compose · VpnService | **Preview · `v0.1.1`** |
-| `asumi39/chaka-ios` | Public (MIT) | SwiftUI · `NEPacketTunnelProvider` | **Preview · `v0.1.0`** |
+| `asumi39/chaka-android` | Public (MIT) | Kotlin · Jetpack Compose · VpnService | **Preview · `v0.2.0`** |
+| `asumi39/chaka-ios` | Public (MIT) | SwiftUI · `NEPacketTunnelProvider` | **Preview · `v0.1.9`** |
 
 ## Shared Product Principles & Non-Negotiable Invariants
 
@@ -60,7 +60,7 @@ set -euo pipefail
 
 ## Current Status & Next Steps
 
-- **Current status**: `v0.1.1` preview (`Preview · v0.1.1`) — adds dynamic `CHAKA_BUNDLE_ID` `applicationId` parameterization and `BuildConfig.APPLICATION_ID`-derived VPN intent actions (with `aapt2` package verification in CI), on top of the Compose Obsidian Indigo UI, `ChakaCore.aar` TUN FD handoff, Quick Settings tile, `BootReceiver`, Chrome Custom Tabs OAuth, WebView announcement modal, trilingual tests, and SHA-256 APK updater.
+- **Current status**: `v0.2.0` preview (`Preview · v0.2.0`, build `3`, paired with `chaka-core v0.2.0`) — adds the hidden real-time **Debug Console** (`DebugConsoleSheet`, `ClientLogBuffer`, `logs.tail`/`logs.clear`/`logs.setLevel`, `RuntimeStats`, 5-tap version row trigger in Settings → Updates, auto-reset to `warn` core level on close, trilingual l10n), on top of dynamic `CHAKA_BUNDLE_ID` `applicationId`, Compose Obsidian Indigo UI, `ChakaCore.aar` TUN FD handoff, Quick Settings tile, `BootReceiver`, Chrome Custom Tabs OAuth, WebView announcement modal, and SHA-256 APK updater.
 - **Next steps**:
-  - Run real-device testing on Android ARM64 (VPN permission, TUN FD stability across Tailnet/network switches, Quick Settings tile, BootReceiver reconnect, Custom Tabs Tailscale OAuth, WebView announcement modal, APK update install).
+  - Run real-device testing on Android ARM64 (VPN permission, TUN FD stability across Tailnet/network switches, Quick Settings tile, BootReceiver reconnect, Custom Tabs Tailscale OAuth, WebView announcement modal, hidden Debug Console, APK update install).
   - Configure a permanent release signing keystore in GitHub Actions secrets when graduating from preview.

@@ -18,6 +18,7 @@ import xyz.asumi.chaka.core.AppPreferences
 import xyz.asumi.chaka.core.AppUpdatePhase
 import xyz.asumi.chaka.core.AppUpdateStage
 import xyz.asumi.chaka.core.AppUpdaterCore
+import xyz.asumi.chaka.core.ClientLogBuffer
 import xyz.asumi.chaka.core.CoreBridge
 import xyz.asumi.chaka.core.CoreClient
 import xyz.asumi.chaka.core.L10n
@@ -27,6 +28,8 @@ import xyz.asumi.chaka.protocol.AddEmbeddedTailnetParams
 import xyz.asumi.chaka.protocol.AnnouncementInfo
 import xyz.asumi.chaka.protocol.CheckUpdateParams
 import xyz.asumi.chaka.protocol.DiagResult
+import xyz.asumi.chaka.protocol.LogEntry
+import xyz.asumi.chaka.protocol.LogsResult
 import xyz.asumi.chaka.protocol.ProtocolV1
 import xyz.asumi.chaka.protocol.SetUpdateConfigParams
 import xyz.asumi.chaka.protocol.SettingsTabId
@@ -122,6 +125,7 @@ class AppStore(
     private val updater: AndroidAppUpdater,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val clientLogs = ClientLogBuffer()
     private var pollJob: Job? = null
     private var updateStageJob: Job? = null
     private var autoStagedVersion: String? = null
@@ -167,6 +171,7 @@ class AppStore(
                 val snap = client.fetchState()
                 reconcileStartupPreferences(snap.account.bound)
                 isInitialized = true
+                clientLogs.append("info", "Ready (core ${ver.coreVersion}, mode ${ver.kernelMode})")
                 _uiState.update {
                     it.copy(
                         versionInfo = ver,
@@ -183,6 +188,7 @@ class AppStore(
                     checkForUpdates(force = false)
                 }
             } catch (err: Exception) {
+                clientLogs.append("error", "Bootstrap failed: ${err.message}")
                 _uiState.update {
                     it.copy(
                         isBootstrapping = false,
@@ -202,6 +208,7 @@ class AppStore(
     }
 
     fun reportVpnError(message: String) {
+        clientLogs.append("error", "VPN error: $message")
         _uiState.update { it.copy(errorMessage = message, isBusy = false) }
     }
 
@@ -598,11 +605,36 @@ class AppStore(
             try {
                 block()
             } catch (err: Exception) {
+                clientLogs.append("error", err.message ?: err.javaClass.simpleName)
                 lastRetryAction = retry
                 _uiState.update { it.copy(errorMessage = err.message) }
             } finally {
                 _uiState.update { it.copy(isBusy = false) }
             }
+        }
+    }
+
+    suspend fun tailLogs(afterSeq: Long, limit: Int = 200): LogsResult? =
+        runCatching { client.tailLogs(afterSeq = afterSeq, limit = limit) }.getOrNull()
+
+    suspend fun clearAllLogs() {
+        clientLogs.clear()
+        runCatching { client.clearLogs() }
+            .onFailure { err -> clientLogs.append("warn", "Clear core logs failed: ${err.message}") }
+    }
+
+    suspend fun setCoreLogLevel(level: String): String? =
+        runCatching {
+            val res = client.setLogLevel(level)
+            clientLogs.append("info", "Core log level set to ${res.logLevel}")
+            res.logLevel
+        }.onFailure { err ->
+            clientLogs.append("error", "Set core log level failed: ${err.message}")
+        }.getOrNull()
+
+    fun resetCoreLogLevelInBackground(level: String = "warn") {
+        scope.launch {
+            runCatching { client.setLogLevel(level) }
         }
     }
 

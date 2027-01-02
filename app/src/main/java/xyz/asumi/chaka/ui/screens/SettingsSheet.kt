@@ -83,6 +83,7 @@ fun SettingsSheet(
     onCheckForUpdates: () -> Unit,
     onInstallOrOpenUpdate: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenDebugConsole: () -> Unit = {},
 ) {
     val l10n = uiState.l10n
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -196,6 +197,7 @@ fun SettingsSheet(
                         onSetAutoInstallUpdates = onSetAutoInstallUpdates,
                         onCheckForUpdates = onCheckForUpdates,
                         onInstallOrOpenUpdate = onInstallOrOpenUpdate,
+                        onOpenDebugConsole = onOpenDebugConsole,
                     )
                     SettingsTabId.Account -> AccountTab(
                         uiState = uiState,
@@ -426,10 +428,12 @@ private fun UpdatesTab(
     onSetAutoInstallUpdates: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onInstallOrOpenUpdate: () -> Unit,
+    onOpenDebugConsole: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val l10n = uiState.l10n
     val info = uiState.updateInfo
+    val versionTaps = remember { mutableListOf<Long>() }
     val statusText = when (info?.status) {
         ProtocolV1.UPDATE_UP_TO_DATE -> l10n.text(L10nKey.UpToDate)
         ProtocolV1.UPDATE_AVAILABLE -> l10n.format(L10nKey.UpdateAvailableBadge, info.displayLatestVersion)
@@ -439,7 +443,24 @@ private fun UpdatesTab(
     }
 
     SettingsCard(title = l10n.text(L10nKey.SoftwareUpdate)) {
-        KeyValueRow(l10n.text(L10nKey.AppVersionLabel), "v${uiState.appVersion}")
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    val now = System.currentTimeMillis()
+                    versionTaps.removeAll { now - it > 3000L }
+                    versionTaps.add(now)
+                    if (versionTaps.size >= 5) {
+                        versionTaps.clear()
+                        onOpenDebugConsole()
+                    }
+                },
+        ) {
+            KeyValueRow(l10n.text(L10nKey.AppVersionLabel), "v${uiState.appVersion}")
+        }
         HorizontalDivider(color = ChakaTheme.Hairline)
         Row(
             modifier = Modifier

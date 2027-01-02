@@ -444,3 +444,57 @@ object ByteFormat {
         }
     }
 }
+
+@Serializable
+data class LogEntry(
+    @SerialName("seq") val seq: Long = 0L,
+    @SerialName("time") val time: String = "",
+    @SerialName("level") val level: String = "info",
+    @SerialName("source") val source: String = "core",
+    @SerialName("message") val message: String = "",
+)
+
+@Serializable
+data class LogsTailParams(
+    @SerialName("afterSeq") val afterSeq: Long? = null,
+    @SerialName("limit") val limit: Int? = null,
+    @SerialName("level") val level: String? = null,
+    @SerialName("source") val source: String? = null,
+)
+
+@Serializable
+data class LogsSetLevelParams(
+    @SerialName("level") val level: String,
+)
+
+@Serializable
+data class LogLevelResult(
+    @SerialName("logLevel") val logLevel: String = "warn",
+)
+
+@Serializable
+data class RuntimeStats(
+    @SerialName("coreVersion") val coreVersion: String = "",
+    @SerialName("goos") val goos: String = "",
+    @SerialName("goarch") val goarch: String = "",
+    @SerialName("pid") val pid: Int = 0,
+    @SerialName("uptimeSeconds") val uptimeSeconds: Long = 0L,
+    @SerialName("heapAllocBytes") val heapAllocBytes: Long = 0L,
+    @SerialName("heapSysBytes") val heapSysBytes: Long = 0L,
+    @SerialName("numGC") val numGC: Long = 0L,
+    @SerialName("goroutines") val goroutines: Long = 0L,
+    @SerialName("gomaxprocs") val gomaxprocs: Long = 0L,
+    @SerialName("uploadBytes") val uploadBytes: Long = 0L,
+    @SerialName("downloadBytes") val downloadBytes: Long = 0L,
+    @SerialName("connections") val connections: Long = 0L,
+    @SerialName("mobileMode") val mobileMode: Boolean = false,
+)
+
+@Serializable
+data class LogsResult(
+    @SerialName("entries") val entries: List<LogEntry> = emptyList(),
+    @SerialName("nextSeq") val nextSeq: Long = 0L,
+    @SerialName("dropped") val dropped: Long? = null,
+    @SerialName("logLevel") val logLevel: String = "warn",
+    @SerialName("stats") val stats: RuntimeStats? = null,
+)

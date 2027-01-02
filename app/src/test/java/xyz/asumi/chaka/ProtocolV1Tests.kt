@@ -7,8 +7,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.asumi.chaka.core.ClientLogBuffer
 import xyz.asumi.chaka.protocol.AnnouncementInfo
 import xyz.asumi.chaka.protocol.ByteFormat
+import xyz.asumi.chaka.protocol.LogsResult
 import xyz.asumi.chaka.protocol.ProtocolV1
 import xyz.asumi.chaka.protocol.Quota
 import xyz.asumi.chaka.protocol.StateSnapshot
@@ -116,5 +118,64 @@ class ProtocolV1Tests {
         )
         assertEquals("v0.2.0", u.displayLatestVersion)
         assertEquals("https://updates.example.invalid/app.apk", u.actionUrl)
+    }
+
+    @Test
+    fun logsResultDecodesRuntimeStatsAndEntries() {
+        val raw = """
+            {
+              "entries": [
+                {"seq": 1, "time": "2027-01-02T01:02:03.456Z", "level": "info", "source": "core", "message": "started"},
+                {"seq": 2, "time": "2027-01-02T01:02:04.000Z", "level": "warn", "source": "mihomo", "message": "retry"}
+              ],
+              "nextSeq": 2,
+              "dropped": 0,
+              "logLevel": "warn",
+              "stats": {
+                "coreVersion": "0.2.0",
+                "goos": "android",
+                "goarch": "arm64",
+                "pid": 100,
+                "uptimeSeconds": 90,
+                "heapAllocBytes": 1048576,
+                "heapSysBytes": 2097152,
+                "numGC": 4,
+                "goroutines": 18,
+                "gomaxprocs": 2,
+                "uploadBytes": 2048,
+                "downloadBytes": 4096,
+                "connections": 2,
+                "mobileMode": true
+              }
+            }
+        """.trimIndent()
+
+        val res = json.decodeFromString<LogsResult>(raw)
+        assertEquals(2L, res.nextSeq)
+        assertEquals("warn", res.logLevel)
+        assertEquals(2, res.entries.size)
+        assertEquals("mihomo", res.entries[1].source)
+        assertNotNull(res.stats)
+        assertEquals("0.2.0", res.stats?.coreVersion)
+        assertTrue(res.stats?.mobileMode == true)
+    }
+
+    @Test
+    fun clientLogBufferWrapsAndClears() {
+        val buf = ClientLogBuffer(capacity = 3)
+        buf.append("info", "one")
+        buf.append("warning", "two")
+        buf.append("err", "three")
+        buf.append("debug", "four")
+        buf.append("info", "   ")
+
+        val snap = buf.snapshot()
+        assertEquals(3, snap.size)
+        assertEquals(listOf("two", "three", "four"), snap.map { it.message })
+        assertEquals(listOf("warn", "error", "debug"), snap.map { it.level })
+        assertTrue(snap.all { it.source == "client" })
+
+        buf.clear()
+        assertTrue(buf.snapshot().isEmpty())
     }
 }
